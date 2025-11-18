@@ -5,7 +5,7 @@
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
 	"name": "researchagent",
-	"main": "src/server.ts",
+	"main": "src/index.ts",
 	"compatibility_date": "2025-08-03",
 	"compatibility_flags": [
 		"nodejs_compat"
@@ -20,8 +20,8 @@
 	"durable_objects": {
 		"bindings": [
 			{
-				"name": "Chat",
-				"class_name": "Chat"
+				"name": "RESEARCH_AGENT",
+				"class_name": "ResearchAgent"
 			}
 		]
 	},
@@ -29,8 +29,20 @@
 		{
 			"tag": "v1",
 			"new_sqlite_classes": [
-				"Chat"
+				"ResearchAgent"
 			]
+		}
+	],
+	"vectorize": [
+		{
+			"binding": "VECTORIZE",
+			"index_name": "research-papers"
+		}
+	],
+	"r2_buckets": [
+		{
+			"binding": "PAPERS_BUCKET",
+			"bucket_name": "research-papers-storage"
 		}
 	],
 	"observability": {
