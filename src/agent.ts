@@ -24,8 +24,8 @@ export class ResearchAgent extends Agent<Env, ResearchState> {
 	}
 
 	async onStart() {
-		// Initialize state if empty
-		if (!this.state.papers) {
+		// Initialize state if empty or undefined
+		if (!this.state || !this.state.papers) {
 			this.setState({
 				papers: [],
 				readingList: [],
@@ -115,7 +115,7 @@ export class ResearchAgent extends Agent<Env, ResearchState> {
 			};
 
 			// Update state
-			const currentState = this.state;
+			const currentState = this.state || { papers: [], readingList: [], notes: {} };
 			currentState.papers.push(paper);
 			this.setState(currentState);
 
