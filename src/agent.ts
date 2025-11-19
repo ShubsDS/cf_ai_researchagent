@@ -19,13 +19,12 @@ export class ResearchAgent extends Agent<Env, ResearchState> {
 			throw new Error("ANTHROPIC_API_KEY is not set. Please set it in .dev.vars for local development or as a secret in production using 'wrangler secret put ANTHROPIC_API_KEY'");
 		}
 		
-		// Try common model names - Anthropic model names can vary
-		// Common formats: claude-3-opus-20240229, claude-3-sonnet-20240229, claude-3-haiku-20240307
-		// Or newer: claude-3-5-sonnet-20240620, claude-sonnet-4-20250514
-		// If one doesn't work, try: claude-3-opus, claude-3-sonnet, claude-3-haiku (without date)
-		return anthropic("claude-3-opus-20240229", {
-			apiKey,
-		});
+		// @ai-sdk/anthropic uses simplified model names without date suffixes
+		// Available models include: "claude-sonnet-4-5", "claude-opus-4-1", "claude-haiku-4-5" (Claude 4)
+		// Legacy models: "claude-3-opus", "claude-3-sonnet", "claude-3-haiku", "claude-3-5-sonnet"
+		// The SDK handles the version/date internally
+		// API key is automatically read from ANTHROPIC_API_KEY environment variable
+		return anthropic("claude-haiku-4-5");
 	}
 
 	async onStart() {

@@ -19,13 +19,19 @@ export interface ResearchState {
 	lastSearchResults?: Paper[];
 }
 
-export interface Env {
-	RESEARCH_AGENT: DurableObjectNamespace;
-	AI?: any; // Workers AI binding (optional, only needed for embeddings)
-	ANTHROPIC_API_KEY: string; // Anthropic API key for LLM calls
-	VECTORIZE: VectorizeIndex;
-	PAPERS_BUCKET?: R2Bucket;
+// Augment the global Env interface
+declare global {
+	interface Env {
+		RESEARCH_AGENT: DurableObjectNamespace;
+		AI?: any; // Workers AI binding (optional, only needed for embeddings)
+		ANTHROPIC_API_KEY: string; // Anthropic API key for LLM calls
+		VECTORIZE: VectorizeIndex;
+		PAPERS_BUCKET?: R2Bucket;
+	}
 }
+
+// Export type alias for convenience
+export type { Env };
 
 export interface SearchResult {
 	query: string;
