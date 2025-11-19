@@ -38,7 +38,8 @@
 	"vectorize": [
 		{
 			"binding": "VECTORIZE",
-			"index_name": "research-papers"
+			"index_name": "research-papers",
+			"remote": true
 		}
 	],
 	"r2_buckets": [
