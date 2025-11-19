@@ -21,7 +21,8 @@ export interface ResearchState {
 
 export interface Env {
 	RESEARCH_AGENT: DurableObjectNamespace;
-	AI: any; // Workers AI binding
+	AI?: any; // Workers AI binding (optional, only needed for embeddings)
+	ANTHROPIC_API_KEY: string; // Anthropic API key for LLM calls
 	VECTORIZE: VectorizeIndex;
 	PAPERS_BUCKET?: R2Bucket;
 }

@@ -10,6 +10,8 @@
 	"compatibility_flags": [
 		"nodejs_compat"
 	],
+	// AI binding is kept for embeddings only (Anthropic doesn't provide embeddings API)
+	// LLM calls now use Anthropic API via ANTHROPIC_API_KEY environment variable
 	"ai": {
 		"binding": "AI",
 		"remote": true

@@ -2,6 +2,10 @@ export async function generateEmbedding(
 	text: string,
 	aiBinding: any
 ): Promise<number[]> {
+	if (!aiBinding) {
+		throw new Error("AI binding is required for embeddings. Cloudflare Workers AI is still needed for embeddings as Anthropic does not provide an embeddings API.");
+	}
+	
 	// Truncate text to 5000 characters to stay within model limits
 	const truncatedText = text.slice(0, 5000);
 

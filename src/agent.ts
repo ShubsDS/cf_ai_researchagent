@@ -8,8 +8,21 @@ import type {
 } from "./types";
 import { extractTextFromPDF } from "./utils/pdf";
 import { generateEmbedding } from "./utils/embeddings";
+import { anthropic } from "@ai-sdk/anthropic";
+import { generateText } from "ai";
 
 export class ResearchAgent extends Agent<Env, ResearchState> {
+	private getAnthropicModel() {
+		// Try to get API key from env (for Durable Objects) or process.env (for local dev)
+		const apiKey = this.env.ANTHROPIC_API_KEY || (typeof process !== "undefined" ? process.env.ANTHROPIC_API_KEY : undefined);
+		if (!apiKey) {
+			throw new Error("ANTHROPIC_API_KEY is not set. Please set it in .dev.vars for local development or as a secret in production using 'wrangler secret put ANTHROPIC_API_KEY'");
+		}
+		return anthropic("claude-3-5-sonnet-20241022", {
+			apiKey,
+		});
+	}
+
 	async onStart() {
 		// Initialize state if empty
 		if (!this.state.papers) {
@@ -175,24 +188,16 @@ export class ResearchAgent extends Agent<Env, ResearchState> {
 				)
 				.join("\n\n---\n\n");
 
-			// Use LLM to answer based on context
-			const result = await this.env.AI.run("@cf/meta/llama-3.1-8b-instruct", {
-				messages: [
-					{
-						role: "system",
-						content:
-							"You are a research assistant helping a researcher understand their paper collection. Answer questions based only on the provided research papers. Be specific and cite the paper titles when referencing information. If the papers do not contain information to answer the question, say so.",
-					},
-					{
-						role: "user",
-						content: `Context from research papers:\n\n${context}\n\nQuestion: ${question}`,
-					},
-				],
+			// Use Anthropic to answer based on context
+			const result = await generateText({
+				model: this.getAnthropicModel(),
+				system: "You are a research assistant helping a researcher understand their paper collection. Answer questions based only on the provided research papers. Be specific and cite the paper titles when referencing information. If the papers do not contain information to answer the question, say so.",
+				prompt: `Context from research papers:\n\n${context}\n\nQuestion: ${question}`,
 			});
 
 			return {
 				question,
-				answer: result.response,
+				answer: result.text,
 				sourcePapers: searchResults.results.map((p) => ({
 					id: p.id,
 					title: p.title,
@@ -227,25 +232,17 @@ export class ResearchAgent extends Agent<Env, ResearchState> {
 
 			const content = `Title: ${paper.title}\nAuthors: ${paper.authors.join(", ")}\nYear: ${paper.year}\nAbstract: ${paper.abstract}\n${paper.fullText ? "\n\nContent:\n" + paper.fullText : ""}`;
 
-			const result = await this.env.AI.run("@cf/meta/llama-3.1-8b-instruct", {
-				messages: [
-					{
-						role: "system",
-						content:
-							"You are a research assistant. Provide a concise but comprehensive summary of academic papers. Include key contributions, methodology, and findings.",
-					},
-					{
-						role: "user",
-						content: `Summarize this paper:\n\n${content}`,
-					},
-				],
+			const result = await generateText({
+				model: this.getAnthropicModel(),
+				system: "You are a research assistant. Provide a concise but comprehensive summary of academic papers. Include key contributions, methodology, and findings.",
+				prompt: `Summarize this paper:\n\n${content}`,
 			});
 
 			return {
 				success: true,
 				paperId,
 				title: paper.title,
-				summary: result.response,
+				summary: result.text,
 			};
 		} catch (error) {
 			console.error("Error summarizing paper:", error);
@@ -369,21 +366,13 @@ export class ResearchAgent extends Agent<Env, ResearchState> {
 
 			const content = `Title: ${paper.title}\nAbstract: ${paper.abstract}`;
 
-			const result = await this.env.AI.run("@cf/meta/llama-3.1-8b-instruct", {
-				messages: [
-					{
-						role: "system",
-						content:
-							"You are a research assistant. Generate 3-5 relevant academic tags/keywords for this paper. Return only the tags as a comma-separated list.",
-					},
-					{
-						role: "user",
-						content: `Generate tags for:\n\n${content}`,
-					},
-				],
+			const result = await generateText({
+				model: this.getAnthropicModel(),
+				system: "You are a research assistant. Generate 3-5 relevant academic tags/keywords for this paper. Return only the tags as a comma-separated list.",
+				prompt: `Generate tags for:\n\n${content}`,
 			});
 
-			const tags = result.response
+			const tags = result.text
 				.split(",")
 				.map((tag: string) => tag.trim());
 

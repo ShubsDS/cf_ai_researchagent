@@ -3,7 +3,8 @@
 declare namespace Cloudflare {
 	interface Env {
 		Chat: DurableObjectNamespace<import("./src/server").Chat>;
-		AI: Ai;
+		AI?: Ai; // Optional - only needed for embeddings
+		ANTHROPIC_API_KEY?: string; // Anthropic API key for LLM calls
 	}
 }
 interface Env extends Cloudflare.Env {}
