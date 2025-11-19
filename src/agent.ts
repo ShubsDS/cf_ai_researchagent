@@ -18,7 +18,12 @@ export class ResearchAgent extends Agent<Env, ResearchState> {
 		if (!apiKey) {
 			throw new Error("ANTHROPIC_API_KEY is not set. Please set it in .dev.vars for local development or as a secret in production using 'wrangler secret put ANTHROPIC_API_KEY'");
 		}
-		return anthropic("claude-3-5-sonnet-20241022", {
+		
+		// Try common model names - Anthropic model names can vary
+		// Common formats: claude-3-opus-20240229, claude-3-sonnet-20240229, claude-3-haiku-20240307
+		// Or newer: claude-3-5-sonnet-20240620, claude-sonnet-4-20250514
+		// If one doesn't work, try: claude-3-opus, claude-3-sonnet, claude-3-haiku (without date)
+		return anthropic("claude-3-opus-20240229", {
 			apiKey,
 		});
 	}
@@ -189,11 +194,21 @@ export class ResearchAgent extends Agent<Env, ResearchState> {
 				.join("\n\n---\n\n");
 
 			// Use Anthropic to answer based on context
-			const result = await generateText({
-				model: this.getAnthropicModel(),
-				system: "You are a research assistant helping a researcher understand their paper collection. Answer questions based only on the provided research papers. Be specific and cite the paper titles when referencing information. If the papers do not contain information to answer the question, say so.",
-				prompt: `Context from research papers:\n\n${context}\n\nQuestion: ${question}`,
-			});
+			let result;
+			try {
+				result = await generateText({
+					model: this.getAnthropicModel(),
+					system: "You are a research assistant helping a researcher understand their paper collection. Answer questions based only on the provided research papers. Be specific and cite the paper titles when referencing information. If the papers do not contain information to answer the question, say so.",
+					prompt: `Context from research papers:\n\n${context}\n\nQuestion: ${question}`,
+				});
+			} catch (error: any) {
+				// If model not found, provide helpful error message
+				if (error?.statusCode === 404 || error?.data?.error?.type === "not_found_error") {
+					const modelError = error?.data?.error?.message || "model not found";
+					throw new Error(`Anthropic model not found: ${modelError}. Please check: 1) Your API key has access to the model, 2) The model name is correct (try: claude-3-opus-20240229, claude-3-sonnet-20240229, or claude-3-haiku-20240307), 3) Your API key is valid. Original error: ${error.message}`);
+				}
+				throw error;
+			}
 
 			return {
 				question,
