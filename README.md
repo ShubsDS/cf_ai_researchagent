@@ -1,238 +1,244 @@
-# 🤖 Chat Agent Starter Kit
+# Research Assistant Agent - README
 
-![npm i agents command](./npm-agents-banner.svg)
 
-<a href="https://deploy.workers.cloudflare.com/?url=https://github.com/cloudflare/agents-starter"><img src="https://deploy.workers.cloudflare.com/button" alt="Deploy to Cloudflare"/></a>
+### Prerequisites
 
-A starter template for building AI-powered chat agents using Cloudflare's Agent platform, powered by [`agents`](https://www.npmjs.com/package/agents). This project provides a foundation for creating interactive chat experiences with AI, complete with a modern UI and tool integration capabilities.
+1. **Cloudflare Account Setup**
+   - Ensure you have a Cloudflare account
+   - Workers AI should be enabled (free tier available)
+   - Vectorize index `research-papers` should be created
+   - R2 bucket `research-papers-storage` is optional but recommended
 
-## Features
+2. **Local Development**
+   - Node.js installed
+   - npm dependencies installed (`npm install`)
 
-- 💬 Interactive chat interface with AI
-- 🛠️ Built-in tool system with human-in-the-loop confirmation
-- 📅 Advanced task scheduling (one-time, delayed, and recurring via cron)
-- 🌓 Dark/Light theme support
-- ⚡️ Real-time streaming responses
-- 🔄 State management and chat history
-- 🎨 Modern, responsive UI
-
-## Prerequisites
-
-- Cloudflare account
-- OpenAI API key
-
-## Quick Start
-
-1. Create a new project:
+### Step 7.1: Start Local Development Server
 
 ```bash
-npx create-cloudflare@latest --template cloudflare/agents-starter
+npm run dev
 ```
 
-2. Install dependencies:
+The server should start on `http://localhost:8787`
 
-```bash
-npm install
-```
+**Expected Behavior:**
+- Server starts without errors
+- Browser opens to the Research Assistant UI
+- You see the header "📚 Research Assistant" with "0 papers in your library"
+- Four tabs are visible: Library, Add Paper, Search, Ask Question
 
-3. Set up your environment:
+### Step 7.2: Test Core Functionality
 
-Create a `.dev.vars` file:
+#### Test 1: Add Paper (Manual Entry)
 
-```env
-OPENAI_API_KEY=your_openai_api_key
-```
+1. Click on the **"Add Paper"** tab
+2. Fill in the form:
+   - **Title**: "Attention Is All You Need"
+   - **Authors**: "Vaswani, Ashish, et al."
+   - **Year**: 2017
+   - **Abstract**: "We propose a new simple network architecture, the Transformer, based solely on attention mechanisms..."
+3. Click **"Add Paper"**
+4. **Expected Result:**
+   - Success alert appears
+   - Tab switches to "Library"
+   - Paper appears in the library grid
+   - Paper count updates to "1 papers in your library"
 
-4. Run locally:
+#### Test 2: Add Paper (with PDF URL)
 
-```bash
-npm start
-```
+1. Click on the **"Add Paper"** tab
+2. Fill in the form:
+   - **Title**: "BERT: Pre-training of Deep Bidirectional Transformers"
+   - **PDF URL**: `https://arxiv.org/pdf/1810.04805.pdf` (or any valid arXiv PDF)
+   - **Authors**: "Devlin, Jacob, et al."
+   - **Year**: 2018
+3. Click **"Add Paper"**
+4. **Expected Result:**
+   - Success alert appears
+   - PDF is fetched and text is extracted
+   - Paper appears in library with extracted content
+   - If R2 is configured, PDF is stored
 
-5. Deploy:
+**Note**: PDF processing may take a few seconds. Be patient.
 
-```bash
-npm run deploy
-```
+#### Test 3: Search Papers
 
-## Project Structure
+1. Click on the **"Search"** tab
+2. Enter a search query: "transformer attention"
+3. Click **"Search"** or press Enter
+4. **Expected Result:**
+   - Loading state shows "Searching..."
+   - Relevant papers appear in results
+   - Results show papers matching the semantic query
+   - Each result shows title, authors, year, and abstract
 
-```
-├── src/
-│   ├── app.tsx        # Chat UI implementation
-│   ├── server.ts      # Chat agent logic
-│   ├── tools.ts       # Tool definitions
-│   ├── utils.ts       # Helper functions
-│   └── styles.css     # UI styling
-```
+**Test with different queries:**
+- "neural networks"
+- "language models"
+- "deep learning architectures"
 
-## Customization Guide
+#### Test 4: Ask Question (RAG)
 
-### Adding New Tools
+1. Click on the **"Ask Question"** tab
+2. Enter a question: "What is the main contribution of the Transformer architecture?"
+3. Click **"Ask"**
+4. **Expected Result:**
+   - Loading state shows "Thinking..."
+   - Answer appears with relevant information
+   - Source papers are listed below the answer
+   - Answer references specific papers when possible
 
-Add new tools in `tools.ts` using the tool builder:
+**Test with different questions:**
+- "How does BERT differ from GPT?"
+- "What are the key components of attention mechanisms?"
+- "Summarize the findings from the papers about transformers"
 
-```ts
-// Example of a tool that requires confirmation
-const searchDatabase = tool({
-  description: "Search the database for user records",
-  parameters: z.object({
-    query: z.string(),
-    limit: z.number().optional()
-  })
-  // No execute function = requires confirmation
-});
+### Step 7.3: Test Additional Features
 
-// Example of an auto-executing tool
-const getCurrentTime = tool({
-  description: "Get current server time",
-  parameters: z.object({}),
-  execute: async () => new Date().toISOString()
-});
+#### Test 5: Summarize Paper
 
-// Scheduling tool implementation
-const scheduleTask = tool({
-  description:
-    "schedule a task to be executed at a later time. 'when' can be a date, a delay in seconds, or a cron pattern.",
-  parameters: z.object({
-    type: z.enum(["scheduled", "delayed", "cron"]),
-    when: z.union([z.number(), z.string()]),
-    payload: z.string()
-  }),
-  execute: async ({ type, when, payload }) => {
-    // ... see the implementation in tools.ts
-  }
-});
-```
+1. Go to **"Library"** tab
+2. Find a paper card
+3. Click **"Summarize"** button
+4. **Expected Result:**
+   - Alert dialog appears with a comprehensive summary
+   - Summary includes key contributions, methodology, and findings
+   - Summary is generated using LLM
 
-To handle tool confirmations, add execution functions to the `executions` object:
+#### Test 6: Add to Reading List
 
-```typescript
-export const executions = {
-  searchDatabase: async ({
-    query,
-    limit
-  }: {
-    query: string;
-    limit?: number;
-  }) => {
-    // Implementation for when the tool is confirmed
-    const results = await db.search(query, limit);
-    return results;
-  }
-  // Add more execution handlers for other tools that require confirmation
-};
-```
+1. Go to **"Library"** tab
+2. Find a paper card
+3. Click **"+ Reading List"** button
+4. **Expected Result:**
+   - Paper is added to reading list (no visual feedback, but state updates)
+   - Can be verified by checking agent state
 
-Tools can be configured in two ways:
+#### Test 7: Auto-generate Tags
 
-1. With an `execute` function for automatic execution
-2. Without an `execute` function, requiring confirmation and using the `executions` object to handle the confirmed action. NOTE: The keys in `executions` should match `toolsRequiringConfirmation` in `app.tsx`.
+1. Go to **"Library"** tab
+2. Find a paper card
+3. Click **"Auto-tag"** button
+4. **Expected Result:**
+   - Loading state briefly
+   - Alert appears with generated tags (e.g., "transformer, attention, NLP, deep learning")
+   - Tags appear on the paper card
 
-### Use a different AI model provider
+#### Test 8: View Paper Details
 
-The starting [`server.ts`](https://github.com/cloudflare/agents-starter/blob/main/src/server.ts) implementation uses the [`ai-sdk`](https://sdk.vercel.ai/docs/introduction) and the [OpenAI provider](https://sdk.vercel.ai/providers/ai-sdk-providers/openai), but you can use any AI model provider by:
+1. Go to **"Library"** tab
+2. Click **"View Details"** on any paper
+3. **Expected Result:**
+   - Modal opens showing:
+     - Full title
+     - Authors and year
+     - Complete abstract
+     - Link to PDF (if URL provided)
+     - Notes (if any)
+   - Modal can be closed by clicking X or outside the modal
 
-1. Installing an alternative AI provider for the `ai-sdk`, such as the [`workers-ai-provider`](https://sdk.vercel.ai/providers/community-providers/cloudflare-workers-ai) or [`anthropic`](https://sdk.vercel.ai/providers/ai-sdk-providers/anthropic) provider:
-2. Replacing the AI SDK with the [OpenAI SDK](https://github.com/openai/openai-node)
-3. Using the Cloudflare [Workers AI + AI Gateway](https://developers.cloudflare.com/ai-gateway/providers/workersai/#workers-binding) binding API directly
+#### Test 9: Delete Paper
 
-For example, to use the [`workers-ai-provider`](https://sdk.vercel.ai/providers/community-providers/cloudflare-workers-ai), install the package:
+1. Go to **"Library"** tab
+2. Click **"View Details"** on a paper
+3. Click **"Delete Paper"** button
+4. Confirm deletion
+5. **Expected Result:**
+   - Confirmation dialog appears
+   - Paper is removed from library
+   - Paper is removed from Vectorize index
+   - PDF is removed from R2 (if stored)
+   - Modal closes
+   - Paper count updates
 
-```sh
-npm install workers-ai-provider
-```
+### Step 7.4: Test with Sample Papers
 
-Add an `ai` binding to `wrangler.jsonc`:
+#### Recommended Test Papers (Open Access):
 
-```jsonc
-// rest of file
-  "ai": {
-    "binding": "AI"
-  }
-// rest of file
-```
+1. **arXiv Papers:**
+   - `https://arxiv.org/pdf/1706.03762.pdf` - Attention Is All You Need
+   - `https://arxiv.org/pdf/1810.04805.pdf` - BERT
+   - `https://arxiv.org/pdf/2005.14165.pdf` - GPT-3
 
-Replace the `@ai-sdk/openai` import and usage with the `workers-ai-provider`:
+2. **Add Multiple Papers:**
+   - Add 3-5 papers with different topics
+   - Verify all appear in library
+   - Test search across all papers
+   - Test Q&A with context from multiple papers
 
-```diff
-// server.ts
-// Change the imports
-- import { openai } from "@ai-sdk/openai";
-+ import { createWorkersAI } from 'workers-ai-provider';
+### Common Issues and Troubleshooting
 
-// Create a Workers AI instance
-+ const workersai = createWorkersAI({ binding: env.AI });
+#### Issue 1: "Failed to fetch PDF"
+**Solution:**
+- Check if the URL is accessible
+- Some PDFs may require authentication
+- Try a different arXiv paper URL
+- Check browser console for CORS errors
 
-// Use it when calling the streamText method (or other methods)
-// from the ai-sdk
-- const model = openai("gpt-4o-2024-11-20");
-+ const model = workersai("@cf/deepseek-ai/deepseek-r1-distill-qwen-32b")
-```
+#### Issue 2: "Error processing question"
+**Solution:**
+- Ensure you have papers in your library
+- Check that Workers AI is enabled in your Cloudflare account
+- Verify the AI binding is configured correctly
 
-Commit your changes and then run the `agents-starter` as per the rest of this README.
+#### Issue 3: Search returns no results
+**Solution:**
+- Ensure papers have been added successfully
+- Check that embeddings were generated (check Vectorize index)
+- Try a more general search query
+- Verify the Vectorize index exists: `npx wrangler vectorize list`
 
-### Modifying the UI
+#### Issue 4: State not updating
+**Solution:**
+- Check browser console for WebSocket connection errors
+- Verify the agent name matches the durable object binding
+- Check network tab for failed requests
+- Refresh the page
 
-The chat interface is built with React and can be customized in `app.tsx`:
+#### Issue 5: TypeScript/Compilation Errors
+**Solution:**
+- Run `npm run check` to see all errors
+- Ensure all dependencies are installed: `npm install`
+- Check that types are properly imported
 
-- Modify the theme colors in `styles.css`
-- Add new UI components in the chat container
-- Customize message rendering and tool confirmation dialogs
-- Add new controls to the header
+### Verification Checklist
 
-### Example Use Cases
+- [ ] Server starts without errors
+- [ ] UI loads and displays correctly
+- [ ] Can add paper with manual entry
+- [ ] Can add paper with PDF URL
+- [ ] PDF text extraction works
+- [ ] Search returns relevant results
+- [ ] Q&A provides answers with sources
+- [ ] Summarize generates summaries
+- [ ] Auto-tag generates tags
+- [ ] Reading list functionality works
+- [ ] Delete removes paper completely
+- [ ] State syncs across browser tabs (if testing multiple tabs)
 
-1. **Customer Support Agent**
-   - Add tools for:
-     - Ticket creation/lookup
-     - Order status checking
-     - Product recommendations
-     - FAQ database search
+### Next Steps
 
-2. **Development Assistant**
-   - Integrate tools for:
-     - Code linting
-     - Git operations
-     - Documentation search
-     - Dependency checking
+After successful testing:
+1. **Deploy to Production**: `npm run deploy`
+2. **Configure Production Settings**: Update CORS, rate limiting, etc.
+3. **Monitor Performance**: Check Cloudflare Dashboard for metrics
+4. **Gather Feedback**: Test with real research papers
 
-3. **Data Analysis Assistant**
-   - Build tools for:
-     - Database querying
-     - Data visualization
-     - Statistical analysis
-     - Report generation
+### Performance Benchmarks
 
-4. **Personal Productivity Assistant**
-   - Implement tools for:
-     - Task scheduling with flexible timing options
-     - One-time, delayed, and recurring task management
-     - Task tracking with reminders
-     - Email drafting
-     - Note taking
+Expected performance (may vary):
+- **Add Paper (manual)**: < 1 second
+- **Add Paper (with PDF)**: 5-15 seconds (depends on PDF size)
+- **Search**: 1-3 seconds
+- **Q&A**: 3-10 seconds (depends on LLM response time)
+- **Summarize**: 5-15 seconds
+- **Auto-tag**: 3-8 seconds
 
-5. **Scheduling Assistant**
-   - Build tools for:
-     - One-time event scheduling using specific dates
-     - Delayed task execution (e.g., "remind me in 30 minutes")
-     - Recurring tasks using cron patterns
-     - Task payload management
-     - Flexible scheduling patterns
+### Notes
 
-Each use case can be implemented by:
+- First-time operations may be slower due to cold starts
+- PDF processing time depends on PDF size and complexity
+- LLM responses vary based on model load and query complexity
+- Vectorize queries are fast but first-time embedding generation takes time
 
-1. Adding relevant tools in `tools.ts`
-2. Customizing the UI for specific interactions
-3. Extending the agent's capabilities in `server.ts`
-4. Adding any necessary external API integrations
 
-## Learn More
-
-- [`agents`](https://github.com/cloudflare/agents/blob/main/packages/agents/README.md)
-- [Cloudflare Agents Documentation](https://developers.cloudflare.com/agents/)
-- [Cloudflare Workers Documentation](https://developers.cloudflare.com/workers/)
-
-## License
-
-MIT
