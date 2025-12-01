@@ -32,6 +32,7 @@ export default function ResearchAssistantUI() {
 	// Search
 	const [searchQuery, setSearchQuery] = useState("");
 	const [searchResults, setSearchResults] = useState<Paper[]>([]);
+	const [hasSearched, setHasSearched] = useState(false);
 
 	// Ask question
 	const [question, setQuestion] = useState("");
@@ -90,14 +91,16 @@ export default function ResearchAssistantUI() {
 	const handleSearch = async () => {
 		if (!searchQuery) return;
 		setIsLoading(true);
+		setHasSearched(true);
 		try {
 			const results = (await agent.call("searchPapers", [
 				searchQuery,
 				5,
-			])) as { results: Paper[] };
-			setSearchResults(results.results);
+			])) as { results: Paper[]; count: number };
+			setSearchResults(results.results || []);
 		} catch (error) {
 			alert(`Search error: ${error instanceof Error ? error.message : String(error)}`);
+			setSearchResults([]);
 		} finally {
 			setIsLoading(false);
 		}
@@ -145,6 +148,52 @@ export default function ResearchAssistantUI() {
 		}
 	};
 
+	const handleClearStorage = async () => {
+		const clearState = confirm(
+			"Clear all embeddings from Vectorize and all PDFs from R2 bucket?\n\n" +
+			"This will:\n" +
+			"- Delete all embeddings from Vectorize\n" +
+			"- Delete all PDFs from R2 bucket\n\n" +
+			"Click OK to also clear the library state, or Cancel to keep the library state."
+		);
+		
+		if (!confirm("Are you absolutely sure? This cannot be undone!")) {
+			return;
+		}
+
+		setIsLoading(true);
+		try {
+			const result = (await agent.call("clearAllStorage", [
+				{ clearState: clearState },
+			])) as {
+				success: boolean;
+				vectorizeDeleted: number;
+				r2Deleted: number;
+				stateCleared: boolean;
+				error?: string;
+			};
+
+			if (result.success) {
+				alert(
+					`Storage cleared successfully!\n\n` +
+					`- Vectorize: ${result.vectorizeDeleted} embeddings deleted\n` +
+					`- R2: ${result.r2Deleted} PDFs deleted\n` +
+					`- State: ${result.stateCleared ? "Cleared" : "Kept"}`
+				);
+				if (result.stateCleared) {
+					// Reload library to reflect cleared state
+					agent.call("getLibrary", []);
+				}
+			} else {
+				alert(`Error clearing storage: ${result.error || "Unknown error"}`);
+			}
+		} catch (error) {
+			alert(`Error: ${error instanceof Error ? error.message : String(error)}`);
+		} finally {
+			setIsLoading(false);
+		}
+	};
+
 
 	return (
 		<div className="app-container">
@@ -153,6 +202,14 @@ export default function ResearchAssistantUI() {
 				<p className="subtitle">
 					{agentState?.papers?.length || 0} papers in your library
 				</p>
+				<button
+					onClick={handleClearStorage}
+					className="btn btn-danger"
+					style={{ marginTop: "10px", fontSize: "0.875rem", padding: "8px 16px" }}
+					disabled={isLoading}
+				>
+					{isLoading ? "Clearing..." : "Clear Storage (Vectorize & R2)"}
+				</button>
 			</header>
 			<nav className="tabs">
 				<button
@@ -314,24 +371,61 @@ export default function ResearchAssistantUI() {
 								{isLoading ? "Searching..." : "Search"}
 							</button>
 						</div>
-						{searchResults.length > 0 && (
+						{hasSearched && (
 							<div className="search-results">
-								<h3>Results for "{searchQuery}"</h3>
-								{searchResults.map((paper) => (
-									<div key={paper.id} className="paper-card">
-										<h3>{paper.title}</h3>
-										<p className="paper-meta">
-											{paper.authors.join(", ")} ({paper.year})
-										</p>
-										<p className="paper-abstract">{paper.abstract}</p>
-										<button
-											onClick={() => setSelectedPaper(paper)}
-											className="btn-small"
-										>
-											View Details
-										</button>
+								<h3>
+									{searchResults.length > 0
+										? `Results for "${searchQuery}" (${searchResults.length} found)`
+										: `No results found for "${searchQuery}"`}
+								</h3>
+								{searchResults.length > 0 ? (
+									<div className="papers-grid">
+										{searchResults.map((paper) => (
+											<div key={paper.id} className="paper-card">
+												<h3>{paper.title}</h3>
+												<p className="paper-meta">
+													{paper.authors.join(", ")} ({paper.year})
+												</p>
+												<p className="paper-abstract">
+													{paper.abstract.slice(0, 200)}...
+												</p>
+												{paper.tags.length > 0 && (
+													<div className="tags">
+														{paper.tags.map((tag: string, i: number) => (
+															<span key={i} className="tag">
+																{tag}
+															</span>
+														))}
+													</div>
+												)}
+												<div className="paper-actions">
+													<button
+														onClick={() => setSelectedPaper(paper)}
+														className="btn-small"
+													>
+														View Details
+													</button>
+													<button
+														onClick={() => handleSummarize(paper.id)}
+														className="btn-small"
+													>
+														Summarize
+													</button>
+													<button
+														onClick={() => handleAddToReadingList(paper.id)}
+														className="btn-small"
+													>
+														+ Reading List
+													</button>
+												</div>
+											</div>
+										))}
 									</div>
-								))}
+								) : (
+									<p className="empty-state">
+										No papers found matching your search. Try different keywords or add more papers to your library.
+									</p>
+								)}
 							</div>
 						)}
 					</div>

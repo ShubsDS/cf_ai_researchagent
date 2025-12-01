@@ -6,14 +6,33 @@ export async function generateEmbedding(
 		throw new Error("AI binding is required for embeddings. Cloudflare Workers AI is still needed for embeddings as Anthropic does not provide an embeddings API.");
 	}
 	
+	if (!text || text.trim().length === 0) {
+		throw new Error("Text cannot be empty for embedding generation");
+	}
+	
 	// Truncate text to 5000 characters to stay within model limits
 	const truncatedText = text.slice(0, 5000);
 
-	const result = await aiBinding.run("@cf/baai/bge-base-en-v1.5", {
-		text: [truncatedText],
-	});
+	try {
+		const result = await aiBinding.run("@cf/baai/bge-base-en-v1.5", {
+			text: [truncatedText],
+		});
 
-	return result.data[0];
+		if (!result || !result.data || !result.data[0]) {
+			throw new Error("Invalid embedding response format");
+		}
+
+		const embedding = result.data[0];
+		
+		if (!Array.isArray(embedding) || embedding.length === 0) {
+			throw new Error("Embedding is not a valid array");
+		}
+
+		return embedding;
+	} catch (error) {
+		console.error("Error generating embedding:", error);
+		throw new Error(`Failed to generate embedding: ${error instanceof Error ? error.message : String(error)}`);
+	}
 }
 
 export async function chunkText(

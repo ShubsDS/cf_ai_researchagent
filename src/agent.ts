@@ -87,22 +87,34 @@ export class ResearchAgent extends Agent<Env, ResearchState> {
 			}
 
 			// Generate embedding for the paper content
+			if (!this.env.AI) {
+				throw new Error("AI binding is required for embeddings");
+			}
 			const textForEmbedding = `${paperData.title} ${abstract} ${paperText.slice(0, 3000)}`;
 			const embedding = await generateEmbedding(textForEmbedding, this.env.AI);
+			
+			if (!embedding || embedding.length === 0) {
+				throw new Error("Failed to generate embedding for paper");
+			}
 
 			// Store in Vectorize
-			await this.env.VECTORIZE.insert([
-				{
-					id: paperId,
-					values: embedding,
-					metadata: {
-						title: paperData.title,
-						agentId: this.name,
-						year: paperData.year || new Date().getFullYear(),
-						abstract: abstract.slice(0, 500), // Store limited metadata
+			try {
+				await this.env.VECTORIZE.insert([
+					{
+						id: paperId,
+						values: embedding,
+						metadata: {
+							title: paperData.title,
+							agentId: this.name,
+							year: paperData.year || new Date().getFullYear(),
+							abstract: abstract.slice(0, 500), // Store limited metadata
+						},
 					},
-				},
-			]);
+				]);
+			} catch (vectorizeError) {
+				console.error("Error inserting into Vectorize:", vectorizeError);
+				throw new Error(`Failed to store embedding in Vectorize: ${vectorizeError instanceof Error ? vectorizeError.message : String(vectorizeError)}`);
+			}
 
 			// Create paper object
 			const paper: Paper = {
@@ -140,23 +152,52 @@ export class ResearchAgent extends Agent<Env, ResearchState> {
 	async searchPapers(query: string, topK: number = 5): Promise<SearchResult> {
 		try {
 			// Generate embedding for query
+			if (!this.env.AI) {
+				throw new Error("AI binding is required for embeddings");
+			}
 			const embedding = await generateEmbedding(query, this.env.AI);
+			
+			if (!embedding || embedding.length === 0) {
+				throw new Error("Failed to generate embedding for query");
+			}
 
 			// Search Vectorize
+			// Note: Vectorize may not support metadata filters in queries, so we query more results
+			// and filter manually by agentId
 			const results = await this.env.VECTORIZE.query(embedding, {
-				topK,
-				filter: {
-					agentId: this.name, // Only search this user's papers
-				},
+				topK: topK * 3, // Get more results to account for filtering
 				returnMetadata: true,
 			});
+			
+			// Filter manually by agentId in metadata to ensure we only get this user's papers
+			results.matches = results.matches
+				.filter((match) => match.metadata?.agentId === this.name)
+				.slice(0, topK);
 
-			// Get full paper details from state
-			const papers = results.matches
+			// Get full paper details from state, or construct from Vectorize metadata
+			const papers: Paper[] = results.matches
 				.map((match) => {
-					return this.state.papers.find((p) => p.id === match.id);
+					// First try to find in state
+					const statePaper = this.state.papers.find((p) => p.id === match.id);
+					if (statePaper) {
+						return statePaper;
+					}
+					
+					// Fallback to constructing from Vectorize metadata
+					if (match.metadata) {
+						return {
+							id: match.id,
+							title: match.metadata.title as string || "Unknown Title",
+							authors: [],
+							year: (match.metadata.year as number) || new Date().getFullYear(),
+							abstract: (match.metadata.abstract as string) || "",
+							addedAt: new Date().toISOString(),
+							tags: [],
+						};
+					}
+					return null;
 				})
-				.filter(Boolean) as Paper[];
+				.filter((p): p is Paper => p !== null);
 
 			// Update state with last search
 			const newState = this.state;
@@ -171,7 +212,11 @@ export class ResearchAgent extends Agent<Env, ResearchState> {
 			};
 		} catch (error) {
 			console.error("Error searching papers:", error);
-			return { query, results: [], count: 0 };
+			return { 
+				query, 
+				results: [], 
+				count: 0 
+			};
 		}
 	}
 
@@ -362,6 +407,171 @@ export class ResearchAgent extends Agent<Env, ResearchState> {
 		return this.state.papers.filter((p) =>
 			this.state.readingList.includes(p.id)
 		);
+	}
+
+	/**
+	 * Diagnostic method to check Vectorize index and embeddings
+	 */
+	@callable()
+	async diagnoseSearch(): Promise<{
+		statePapersCount: number;
+		vectorizeCount?: number;
+		agentId: string;
+		sampleVectorizeIds?: string[];
+		error?: string;
+	}> {
+		try {
+			const statePapersCount = this.state.papers.length;
+			
+			// Try to query Vectorize to see what's there
+			// Use a dummy embedding to get some results
+			if (this.env.AI) {
+				const dummyEmbedding = await generateEmbedding("test", this.env.AI);
+				const results = await this.env.VECTORIZE.query(dummyEmbedding, {
+					topK: 10,
+					returnMetadata: true,
+				});
+				
+				// Filter by agentId manually
+				const myPapers = results.matches.filter(
+					(m) => m.metadata?.agentId === this.name
+				);
+				
+				return {
+					statePapersCount,
+					vectorizeCount: myPapers.length,
+					agentId: this.name,
+					sampleVectorizeIds: myPapers.slice(0, 5).map(m => m.id),
+				};
+			}
+			
+			return {
+				statePapersCount,
+				agentId: this.name,
+				error: "AI binding not available",
+			};
+		} catch (error) {
+			return {
+				statePapersCount: this.state.papers.length,
+				agentId: this.name,
+				error: error instanceof Error ? error.message : String(error),
+			};
+		}
+	}
+
+	/**
+	 * Clear all embeddings from Vectorize and all PDFs from R2 bucket
+	 * This helps resync storage when state and storage are out of sync
+	 */
+	@callable()
+	async clearAllStorage(options?: {
+		clearState?: boolean;
+	}): Promise<{
+		success: boolean;
+		vectorizeDeleted: number;
+		r2Deleted: number;
+		stateCleared: boolean;
+		error?: string;
+	}> {
+		try {
+			let vectorizeDeleted = 0;
+			let r2Deleted = 0;
+
+			// Get all paper IDs from Vectorize that belong to this agent
+			// Query Vectorize to find all entries with this agentId
+			const allVectorizeIds: string[] = [];
+			
+			if (this.env.AI) {
+				try {
+					// Use multiple queries with different dummy embeddings to find all entries
+					// Query with a generic term to get a broad set of results
+					const dummyEmbedding = await generateEmbedding("research paper", this.env.AI);
+					
+					// Query a large number of results to find all entries
+					const results = await this.env.VECTORIZE.query(dummyEmbedding, {
+						topK: 1000, // Maximum allowed
+						returnMetadata: true,
+					});
+					
+					// Filter by agentId and collect IDs
+					const myEntries = results.matches.filter(
+						(m) => m.metadata?.agentId === this.name
+					);
+					
+					allVectorizeIds.push(...myEntries.map(m => m.id));
+				} catch (error) {
+					console.error("Error querying Vectorize:", error);
+					// Fallback to state paper IDs if query fails
+					allVectorizeIds.push(...this.state.papers.map((p) => p.id));
+				}
+			} else {
+				// Fallback to state paper IDs if AI binding not available
+				allVectorizeIds.push(...this.state.papers.map((p) => p.id));
+			}
+
+			// Remove duplicates
+			const uniqueIds = [...new Set(allVectorizeIds)];
+
+			// Delete all embeddings from Vectorize
+			if (uniqueIds.length > 0) {
+				try {
+					// Vectorize deleteByIds can handle up to 1000 IDs at a time
+					const batchSize = 1000;
+					for (let i = 0; i < uniqueIds.length; i += batchSize) {
+						const batch = uniqueIds.slice(i, i + batchSize);
+						await this.env.VECTORIZE.deleteByIds(batch);
+						vectorizeDeleted += batch.length;
+					}
+				} catch (error) {
+					console.error("Error deleting from Vectorize:", error);
+					// Continue with R2 cleanup even if Vectorize fails
+				}
+			}
+
+			// Delete all PDFs from R2 bucket
+			if (this.env.PAPERS_BUCKET) {
+				try {
+					// List all objects in the bucket
+					const listed = await this.env.PAPERS_BUCKET.list();
+					
+					// Delete all objects
+					for (const object of listed.objects) {
+						await this.env.PAPERS_BUCKET.delete(object.key);
+						r2Deleted++;
+					}
+				} catch (error) {
+					console.error("Error deleting from R2:", error);
+					// Continue even if R2 cleanup fails
+				}
+			}
+
+			// Optionally clear state
+			let stateCleared = false;
+			if (options?.clearState) {
+				this.setState({
+					papers: [],
+					readingList: [],
+					notes: {},
+				});
+				stateCleared = true;
+			}
+
+			return {
+				success: true,
+				vectorizeDeleted,
+				r2Deleted,
+				stateCleared,
+			};
+		} catch (error) {
+			console.error("Error clearing storage:", error);
+			return {
+				success: false,
+				vectorizeDeleted: 0,
+				r2Deleted: 0,
+				stateCleared: false,
+				error: error instanceof Error ? error.message : String(error),
+			};
+		}
 	}
 
 }
