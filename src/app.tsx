@@ -164,7 +164,7 @@ export default function ResearchAssistantUI() {
 	return (
 		<div className="app-container">
 			<header className="header">
-				<h1>📚 Research Assistant</h1>
+				<h1>Agentic Research Library</h1>
 				<p className="subtitle">
 					{agentState?.papers?.length || 0} papers in your library
 				</p>
