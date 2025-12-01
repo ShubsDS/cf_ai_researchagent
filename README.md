@@ -114,17 +114,7 @@ The server should start on `http://localhost:8787`
    - Paper is added to reading list (no visual feedback, but state updates)
    - Can be verified by checking agent state
 
-#### Test 7: Auto-generate Tags
-
-1. Go to **"Library"** tab
-2. Find a paper card
-3. Click **"Auto-tag"** button
-4. **Expected Result:**
-   - Loading state briefly
-   - Alert appears with generated tags (e.g., "transformer, attention, NLP, deep learning")
-   - Tags appear on the paper card
-
-#### Test 8: View Paper Details
+#### Test 7: View Paper Details
 
 1. Go to **"Library"** tab
 2. Click **"View Details"** on any paper
@@ -137,7 +127,7 @@ The server should start on `http://localhost:8787`
      - Notes (if any)
    - Modal can be closed by clicking X or outside the modal
 
-#### Test 9: Delete Paper
+#### Test 8: Delete Paper
 
 1. Go to **"Library"** tab
 2. Click **"View Details"** on a paper
@@ -211,7 +201,6 @@ The server should start on `http://localhost:8787`
 - [ ] Search returns relevant results
 - [ ] Q&A provides answers with sources
 - [ ] Summarize generates summaries
-- [ ] Auto-tag generates tags
 - [ ] Reading list functionality works
 - [ ] Delete removes paper completely
 - [ ] State syncs across browser tabs (if testing multiple tabs)
@@ -232,7 +221,6 @@ Expected performance (may vary):
 - **Search**: 1-3 seconds
 - **Q&A**: 3-10 seconds (depends on LLM response time)
 - **Summarize**: 5-15 seconds
-- **Auto-tag**: 3-8 seconds
 
 ### Notes
 

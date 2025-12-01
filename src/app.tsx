@@ -145,21 +145,6 @@ export default function ResearchAssistantUI() {
 		}
 	};
 
-	const handleAutoTag = async (paperId: string) => {
-		setIsLoading(true);
-		try {
-			const result = (await agent.call("autoTagPaper", [
-				paperId,
-			])) as { success: boolean; tags?: string[] };
-			if (result.success) {
-				alert(`Tags: ${result.tags?.join(", ")}`);
-			}
-		} catch (error) {
-			alert(`Error: ${error instanceof Error ? error.message : String(error)}`);
-		} finally {
-			setIsLoading(false);
-		}
-	};
 
 	return (
 		<div className="app-container">
@@ -299,12 +284,6 @@ export default function ResearchAssistantUI() {
 											className="btn-small"
 										>
 											+ Reading List
-										</button>
-										<button
-											onClick={() => handleAutoTag(paper.id)}
-											className="btn-small"
-										>
-											Auto-tag
 										</button>
 									</div>
 								</div>

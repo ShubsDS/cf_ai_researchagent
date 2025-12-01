@@ -364,45 +364,5 @@ export class ResearchAgent extends Agent<Env, ResearchState> {
 		);
 	}
 
-	/**
-	 * Auto-tag papers using LLM
-	 */
-	@callable()
-	async autoTagPaper(paperId: string): Promise<{
-		success: boolean;
-		tags?: string[];
-	}> {
-		try {
-			const paper = this.state.papers.find((p) => p.id === paperId);
-			if (!paper) {
-				return { success: false };
-			}
-
-			const content = `Title: ${paper.title}\nAbstract: ${paper.abstract}`;
-
-			const result = await generateText({
-				model: this.getAnthropicModel(),
-				system: "You are a research assistant. Generate 3-5 relevant academic tags/keywords for this paper. Return only the tags as a comma-separated list.",
-				prompt: `Generate tags for:\n\n${content}`,
-			});
-
-			const tags = result.text
-				.split(",")
-				.map((tag: string) => tag.trim());
-
-			// Update paper tags
-			const state = this.state;
-			const paperIndex = state.papers.findIndex((p) => p.id === paperId);
-			if (paperIndex >= 0) {
-				state.papers[paperIndex].tags = tags;
-				this.setState(state);
-			}
-
-			return { success: true, tags };
-		} catch (error) {
-			console.error("Error auto-tagging paper:", error);
-			return { success: false };
-		}
-	}
 }
 
