@@ -1,6 +1,5 @@
 # Research Assistant Agent - README
 
-
 ### Prerequisites
 
 1. **Cloudflare Account Setup**
@@ -22,6 +21,7 @@ npm run dev
 The server should start on `http://localhost:8787`
 
 **Expected Behavior:**
+
 - Server starts without errors
 - Browser opens to the Research Assistant UI
 - You see the header "📚 Research Assistant" with "0 papers in your library"
@@ -73,6 +73,7 @@ The server should start on `http://localhost:8787`
    - Each result shows title, authors, year, and abstract
 
 **Test with different queries:**
+
 - "neural networks"
 - "language models"
 - "deep learning architectures"
@@ -89,6 +90,7 @@ The server should start on `http://localhost:8787`
    - Answer references specific papers when possible
 
 **Test with different questions:**
+
 - "How does BERT differ from GPT?"
 - "What are the key components of attention mechanisms?"
 - "Summarize the findings from the papers about transformers"
@@ -159,34 +161,44 @@ The server should start on `http://localhost:8787`
 ### Common Issues and Troubleshooting
 
 #### Issue 1: "Failed to fetch PDF"
+
 **Solution:**
+
 - Check if the URL is accessible
 - Some PDFs may require authentication
 - Try a different arXiv paper URL
 - Check browser console for CORS errors
 
 #### Issue 2: "Error processing question"
+
 **Solution:**
+
 - Ensure you have papers in your library
 - Check that Workers AI is enabled in your Cloudflare account
 - Verify the AI binding is configured correctly
 
 #### Issue 3: Search returns no results
+
 **Solution:**
+
 - Ensure papers have been added successfully
 - Check that embeddings were generated (check Vectorize index)
 - Try a more general search query
 - Verify the Vectorize index exists: `npx wrangler vectorize list`
 
 #### Issue 4: State not updating
+
 **Solution:**
+
 - Check browser console for WebSocket connection errors
 - Verify the agent name matches the durable object binding
 - Check network tab for failed requests
 - Refresh the page
 
 #### Issue 5: TypeScript/Compilation Errors
+
 **Solution:**
+
 - Run `npm run check` to see all errors
 - Ensure all dependencies are installed: `npm install`
 - Check that types are properly imported
@@ -208,6 +220,7 @@ The server should start on `http://localhost:8787`
 ### Next Steps
 
 After successful testing:
+
 1. **Deploy to Production**: `npm run deploy`
 2. **Configure Production Settings**: Update CORS, rate limiting, etc.
 3. **Monitor Performance**: Check Cloudflare Dashboard for metrics
@@ -216,6 +229,7 @@ After successful testing:
 ### Performance Benchmarks
 
 Expected performance (may vary):
+
 - **Add Paper (manual)**: < 1 second
 - **Add Paper (with PDF)**: 5-15 seconds (depends on PDF size)
 - **Search**: 1-3 seconds
@@ -228,5 +242,3 @@ Expected performance (may vary):
 - PDF processing time depends on PDF size and complexity
 - LLM responses vary based on model load and query complexity
 - Vectorize queries are fast but first-time embedding generation takes time
-
-
