@@ -1,244 +1,120 @@
-# Research Assistant Agent - README
+# Research Assistant Agent
+
+An AI-powered research paper management system built with Cloudflare Workers. Organize, search, and interact with your research papers using semantic search and RAG (Retrieval-Augmented Generation).
+
+## Features
+
+### 📚 Paper Management
+- **Add Papers**: Manually enter paper details or automatically extract information from PDF URLs
+- **Organize Library**: Keep track of all your research papers in one place
+- **View Details**: Access full paper information including title, authors, abstract, and PDF links
+- **Delete Papers**: Remove papers from your library when needed
+
+### 🔍 Semantic Search
+- **Intelligent Search**: Find papers by meaning, not just keywords
+- **Context-Aware Results**: Get relevant papers based on concepts and topics
+- **Fast Retrieval**: Powered by vector embeddings for instant results
+
+### 💬 Ask Questions (RAG)
+- **Natural Language Queries**: Ask questions about your research papers in plain English
+- **Contextual Answers**: Get answers based on the content of your papers
+- **Source Citations**: See which papers were used to answer your questions
+
+### 📝 Paper Summarization
+- **AI-Generated Summaries**: Get comprehensive summaries of any paper in your library
+- **Key Insights**: Understand main contributions, methodology, and findings quickly
+
+### 📖 Reading List
+- **Save for Later**: Add papers to your reading list
+- **Track Progress**: Organize papers you want to read
+
+## Setup
 
 ### Prerequisites
+- Node.js installed
+- Anthropic API key
 
-1. **Cloudflare Account Setup**
-   - Ensure you have a Cloudflare account
-   - Workers AI should be enabled (free tier available)
-   - Vectorize index `research-papers` should be created
-   - R2 bucket `research-papers-storage` is optional but recommended
+### Installation
 
-2. **Local Development**
-   - Node.js installed
-   - npm dependencies installed (`npm install`)
+1. **Clone the repository** (if applicable) and install dependencies:
+   ```bash
+   npm install
+   ```
 
-### Step 7.1: Start Local Development Server
+2. **Add your Anthropic API key**:
+   Create a `.dev.vars` file in the root directory and add your API key:
+   ```
+   ANTHROPIC_API_KEY=your-api-key-here
+   ```
+   
+   You can get your Anthropic API key from [Anthropic's console](https://console.anthropic.com/).
 
-```bash
-npm run dev
-```
+3. **Run the development server**:
+   ```bash
+   npm run dev
+   ```
 
-The server should start on `http://localhost:8787`
+The application will be available at `http://localhost:8787`.
 
-**Expected Behavior:**
+## Usage
 
-- Server starts without errors
-- Browser opens to the Research Assistant UI
-- You see the header "📚 Research Assistant" with "0 papers in your library"
-- Four tabs are visible: Library, Add Paper, Search, Ask Question
+### Adding Papers
 
-### Step 7.2: Test Core Functionality
-
-#### Test 1: Add Paper (Manual Entry)
-
-1. Click on the **"Add Paper"** tab
-2. Fill in the form:
-   - **Title**: "Attention Is All You Need"
-   - **Authors**: "Vaswani, Ashish, et al."
-   - **Year**: 2017
-   - **Abstract**: "We propose a new simple network architecture, the Transformer, based solely on attention mechanisms..."
+1. Navigate to the **"Add Paper"** tab
+2. Fill in the paper details:
+   - **Title** (required): The title of the paper
+   - **PDF URL** (optional): URL to the PDF (e.g., arXiv papers)
+   - **Authors**: Comma-separated list of authors
+   - **Year**: Publication year
+   - **Abstract**: Paper abstract
 3. Click **"Add Paper"**
-4. **Expected Result:**
-   - Success alert appears
-   - Tab switches to "Library"
-   - Paper appears in the library grid
-   - Paper count updates to "1 papers in your library"
 
-#### Test 2: Add Paper (with PDF URL)
+When a PDF URL is provided, the system will:
+- Fetch the PDF automatically
+- Extract text content
+- Generate embeddings for semantic search
 
-1. Click on the **"Add Paper"** tab
-2. Fill in the form:
-   - **Title**: "BERT: Pre-training of Deep Bidirectional Transformers"
-   - **PDF URL**: `https://arxiv.org/pdf/1810.04805.pdf` (or any valid arXiv PDF)
-   - **Authors**: "Devlin, Jacob, et al."
-   - **Year**: 2018
-3. Click **"Add Paper"**
-4. **Expected Result:**
-   - Success alert appears
-   - PDF is fetched and text is extracted
-   - Paper appears in library with extracted content
-   - If R2 is configured, PDF is stored
+### Searching Papers
 
-**Note**: PDF processing may take a few seconds. Be patient.
-
-#### Test 3: Search Papers
-
-1. Click on the **"Search"** tab
-2. Enter a search query: "transformer attention"
+1. Go to the **"Search"** tab
+2. Enter your search query (e.g., "transformer attention", "neural networks")
 3. Click **"Search"** or press Enter
-4. **Expected Result:**
-   - Loading state shows "Searching..."
-   - Relevant papers appear in results
-   - Results show papers matching the semantic query
-   - Each result shows title, authors, year, and abstract
 
-**Test with different queries:**
+The search uses semantic similarity to find papers related to your query, even if they don't contain the exact keywords.
 
-- "neural networks"
-- "language models"
-- "deep learning architectures"
+### Asking Questions
 
-#### Test 4: Ask Question (RAG)
-
-1. Click on the **"Ask Question"** tab
-2. Enter a question: "What is the main contribution of the Transformer architecture?"
+1. Open the **"Ask Question"** tab
+2. Type your question about your research papers
 3. Click **"Ask"**
-4. **Expected Result:**
-   - Loading state shows "Thinking..."
-   - Answer appears with relevant information
-   - Source papers are listed below the answer
-   - Answer references specific papers when possible
 
-**Test with different questions:**
+The system will:
+- Find relevant papers from your library
+- Generate an answer using AI based on those papers
+- Provide citations to the source papers
 
-- "How does BERT differ from GPT?"
-- "What are the key components of attention mechanisms?"
-- "Summarize the findings from the papers about transformers"
+### Summarizing Papers
 
-### Step 7.3: Test Additional Features
+1. Go to the **"Library"** tab
+2. Find the paper you want to summarize
+3. Click **"Summarize"**
 
-#### Test 5: Summarize Paper
+You'll get a comprehensive summary including key contributions, methodology, and findings.
 
-1. Go to **"Library"** tab
-2. Find a paper card
-3. Click **"Summarize"** button
-4. **Expected Result:**
-   - Alert dialog appears with a comprehensive summary
-   - Summary includes key contributions, methodology, and findings
-   - Summary is generated using LLM
+## Technical Details
 
-#### Test 6: Add to Reading List
+- **Built with**: Cloudflare Workers, React, TypeScript
+- **AI Models**: Anthropic Claude (for text generation)
+- **Storage**: Cloudflare Durable Objects (for state), Vectorize (for embeddings), R2 (for PDFs)
+- **Search**: Semantic search using vector embeddings
 
-1. Go to **"Library"** tab
-2. Find a paper card
-3. Click **"+ Reading List"** button
-4. **Expected Result:**
-   - Paper is added to reading list (no visual feedback, but state updates)
-   - Can be verified by checking agent state
+## Development
 
-#### Test 7: View Paper Details
+- `npm run dev` - Start development server
+- `npm run deploy` - Deploy to Cloudflare Workers
+- `npm run check` - Run type checking and linting
+- `npm test` - Run tests
 
-1. Go to **"Library"** tab
-2. Click **"View Details"** on any paper
-3. **Expected Result:**
-   - Modal opens showing:
-     - Full title
-     - Authors and year
-     - Complete abstract
-     - Link to PDF (if URL provided)
-     - Notes (if any)
-   - Modal can be closed by clicking X or outside the modal
+## License
 
-#### Test 8: Delete Paper
-
-1. Go to **"Library"** tab
-2. Click **"View Details"** on a paper
-3. Click **"Delete Paper"** button
-4. Confirm deletion
-5. **Expected Result:**
-   - Confirmation dialog appears
-   - Paper is removed from library
-   - Paper is removed from Vectorize index
-   - PDF is removed from R2 (if stored)
-   - Modal closes
-   - Paper count updates
-
-### Step 7.4: Test with Sample Papers
-
-#### Recommended Test Papers (Open Access):
-
-1. **arXiv Papers:**
-   - `https://arxiv.org/pdf/1706.03762.pdf` - Attention Is All You Need
-   - `https://arxiv.org/pdf/1810.04805.pdf` - BERT
-   - `https://arxiv.org/pdf/2005.14165.pdf` - GPT-3
-
-2. **Add Multiple Papers:**
-   - Add 3-5 papers with different topics
-   - Verify all appear in library
-   - Test search across all papers
-   - Test Q&A with context from multiple papers
-
-### Common Issues and Troubleshooting
-
-#### Issue 1: "Failed to fetch PDF"
-
-**Solution:**
-
-- Check if the URL is accessible
-- Some PDFs may require authentication
-- Try a different arXiv paper URL
-- Check browser console for CORS errors
-
-#### Issue 2: "Error processing question"
-
-**Solution:**
-
-- Ensure you have papers in your library
-- Check that Workers AI is enabled in your Cloudflare account
-- Verify the AI binding is configured correctly
-
-#### Issue 3: Search returns no results
-
-**Solution:**
-
-- Ensure papers have been added successfully
-- Check that embeddings were generated (check Vectorize index)
-- Try a more general search query
-- Verify the Vectorize index exists: `npx wrangler vectorize list`
-
-#### Issue 4: State not updating
-
-**Solution:**
-
-- Check browser console for WebSocket connection errors
-- Verify the agent name matches the durable object binding
-- Check network tab for failed requests
-- Refresh the page
-
-#### Issue 5: TypeScript/Compilation Errors
-
-**Solution:**
-
-- Run `npm run check` to see all errors
-- Ensure all dependencies are installed: `npm install`
-- Check that types are properly imported
-
-### Verification Checklist
-
-- [ ] Server starts without errors
-- [ ] UI loads and displays correctly
-- [ ] Can add paper with manual entry
-- [ ] Can add paper with PDF URL
-- [ ] PDF text extraction works
-- [ ] Search returns relevant results
-- [ ] Q&A provides answers with sources
-- [ ] Summarize generates summaries
-- [ ] Reading list functionality works
-- [ ] Delete removes paper completely
-- [ ] State syncs across browser tabs (if testing multiple tabs)
-
-### Next Steps
-
-After successful testing:
-
-1. **Deploy to Production**: `npm run deploy`
-2. **Configure Production Settings**: Update CORS, rate limiting, etc.
-3. **Monitor Performance**: Check Cloudflare Dashboard for metrics
-4. **Gather Feedback**: Test with real research papers
-
-### Performance Benchmarks
-
-Expected performance (may vary):
-
-- **Add Paper (manual)**: < 1 second
-- **Add Paper (with PDF)**: 5-15 seconds (depends on PDF size)
-- **Search**: 1-3 seconds
-- **Q&A**: 3-10 seconds (depends on LLM response time)
-- **Summarize**: 5-15 seconds
-
-### Notes
-
-- First-time operations may be slower due to cold starts
-- PDF processing time depends on PDF size and complexity
-- LLM responses vary based on model load and query complexity
-- Vectorize queries are fast but first-time embedding generation takes time
+MIT
